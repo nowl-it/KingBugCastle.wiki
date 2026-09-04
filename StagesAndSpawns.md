@@ -2,8 +2,10 @@
 
 Stage enemy composition lives **client-side** in `Stages.xml` (inside the CDN xml bundle). The server's
 `/game/start` response does **not** carry spawn data (only `code/cards/gameId/...`) — the client reads
-`Stages.xml` locally. So to change what monsters appear, edit `scratchpad/xml_live/Stages.xml` and push
-the bundle ([cdn-master-data.md](cdn-master-data.md)).
+`Stages.xml` locally. So to change what monsters appear, edit `server/xml_live/Stages.xml` and push
+the bundle ([CDN Master Data](CDNMasterData)).
+
+---
 
 ## Stage ID scheme
 
@@ -12,6 +14,8 @@ the bundle ([cdn-master-data.md](cdn-master-data.md)).
   invasion diff-1 override, linked from campaign stage 110 via `<ReplacePVPStage>11001</ReplacePVPStage>`.
 - `/game/start` body carries `{theme, difficulty}` (e.g. `theme:1, difficulty:1` = play theme 1 diff 1).
 - **"I-1" = stage `101`** (the first stage), not `11001` (that's the I-10 boss override).
+
+---
 
 ## Two spawn sources — BOTH fire
 
@@ -27,6 +31,8 @@ monsters — so `ValueSum` alone generates enemies.
 
 > This is the trap: editing only the explicit `<Spawn>` list to dummies still leaves `ValueSum`
 > auto-filling real monsters → dummies "mixed with monsters". You must zero `ValueSum` too.
+
+---
 
 ## Recipe — a pure training-dummy stage
 
@@ -49,11 +55,24 @@ Turn a stage into harmless static dummies for fast content/damage testing (done 
 </Stage>
 ```
 
-Steps: (1) replace explicit `<Spawn>` monster ids with **99999**, (2) set **`<ValueSum>0</ValueSum>`**,
-(3) rebuild bundle + restart + clear cache. `Inherit` on theme-1 points to empty base templates (only
-`<Gold>`, no spawn), so it adds no monsters — safe to leave or drop.
+Steps:
+1. Replace explicit `<Spawn>` monster ids with **99999**
+2. Set **`<ValueSum>0</ValueSum>`**
+3. Rebuild bundle + restart + clear device cache
 
-### The dummy unit
+```bash
+python3 server/rebuild_xml_bundle.py
+# restart both uvicorns, then:
+adb -s <serial> shell "rm -rf /sdcard/Android/data/com.nowl.castle/files/UnityCache"
+adb -s <serial> shell am force-stop com.nowl.castle
+```
+
+`Inherit` on theme-1 points to empty base templates (only `<Gold>`, no spawn), so it adds no
+monsters — safe to leave or drop.
+
+---
+
+## The dummy unit
 
 `Unit ID=99999` (`허수아비` / "Training Dummy", in `Units.xml`):
 
@@ -70,3 +89,11 @@ Steps: (1) replace explicit `<Spawn>` monster ids with **99999**, (2) set **`<Va
 Unit `99997` = "moving dummy" if you want motion. Because 99999 never dies, the **stage never clears**
 — it's a damage sandbox, not a beatable stage. For a *clearable* trivial stage, spawn a real monster
 with low HP and neutered attack instead of 99999.
+
+---
+
+## Further reading
+
+- [CDN Master Data](CDNMasterData) — edit XML and push to client
+- [Content Unlock](ContentUnlock) — version-gated content
+- [Save Editing](SaveEditing) — grant items/currency

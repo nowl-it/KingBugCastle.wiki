@@ -1,128 +1,110 @@
 <div align="center">
-  <h1>🏰 King Bug Castle (KGC)</h1>
-  <p><strong>A fully-featured Private Server & Reverse Engineering Toolkit for "King God Castle" (v170.1.00+)</strong></p>
-
-  ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg?style=flat&logo=python)
-  ![FastAPI](https://img.shields.io/badge/FastAPI-0.103.1-009688.svg?style=flat&logo=fastapi)
-  ![Reverse Engineering](https://img.shields.io/badge/Reverse_Engineering-IL2CPP-purple.svg?style=flat)
-  ![Binary Patching](https://img.shields.io/badge/Patching-ARM64-red.svg?style=flat)
+  <h1>King Bug Castle (KBC)</h1>
+  <p><strong>Private Server & Reverse Engineering Toolkit for "King God Castle" (v170.1.00 – v172.0.01)</strong></p>
 </div>
 
-<br/>
-
-> **⚠️ DISCLAIMER:** This is a fan-made, non-profit project created **strictly for educational, interoperability, and research purposes**. It is not affiliated with, endorsed by, or associated with Awesomepiece. The server-authoritative game logic is fully emulated locally. The client is only patched to bypass certificate pinning and local anti-cheat (XIGNCODE3) checks to allow for offline development and local traffic interception.
+> **Disclaimer:** This is a fan-made, non-profit project for educational, interoperability, and research purposes only. Not affiliated with Awesomepiece.
 
 ---
 
-## 📖 Overview
+## What this is
 
-**King Bug Castle** is an ambitious reverse-engineering project that reconstructs the entire backend API for the mobile game *King God Castle* (`com.awesomepiece.castle`). 
+A from-scratch reimplementation of the King God Castle backend (`com.awesomepiece.castle`, Unity 2022 IL2CPP). The repo contains:
 
-By dumping the IL2CPP metadata and intercepting network traffic, we have successfully mapped over **280+ REST API endpoints**, 400+ wire models, and recreated a local FastAPI server that fully emulates the `axis-game` infrastructure. This allows for complete offline gameplay, data manipulation (Gold, Gems, Levels), custom artifact testing, and deep-dive mechanics research without ever touching the live production servers.
+1. **Server** (`server/`) — FastAPI answering **351 REST endpoints** the client can call. Player state in **SQLite** (`server/state/players.db`), response rules in JSON (`server/data/`).
+2. **Client build pipeline** (`server/builders/build_private.py`) — takes the store APK, unpacks the XIGNCODE NEO anti-cheat container, injects the game code, rebinds hostnames, re-signs, installs.
+3. **Master data** (`server/xml_live/` → `server/real_cdn/xml`) — a cloned CDN content bundle we re-serve and edit.
 
-## ✨ Core Features
-
-* 🚀 **Full API Emulation**: A robust Python/FastAPI server replicating the exact behavior of `axis-game.awesomepiece.com` and `kgc-k8s-1.awesomepiece.com`.
-* 🛡️ **Client Binary Patching (ARM64)**: Automated Python pipeline (`rebuild_arm64.py`) that patches `libil2cpp.so` to defeat SSL/TLS pinning and `CertificateHandler` checks.
-* 👻 **XIGNCODE3 Bypass**: Emulates the Wellbia anti-cheat seed exchange (`/auth/xcdSeed`) to allow the client to boot without verification crashes.
-* 🛠️ **`kgc-cli` Toolkit**: A proprietary command-line utility used for lightning-fast asset extraction, S3 CDN mirroring, and XML data diffing.
-* 🗃️ **Hot-Reloading State**: Complete control over your account. Edit `state/player.json` or `data/*.json` to instantly manipulate currencies, decks, artifacts, and progression.
+It works end to end: v172.0.01 client boots to a full lobby, Guest login succeeds, zero HTTP 500s across a play session.
 
 ---
 
-## 🛠️ Environment & Prerequisites
+## Pick your path
 
-To successfully run the backend and deployment scripts, your system must meet the following environment requirements:
-
-* **OS**: **Linux, macOS, or Windows.** The server and build pipeline are pure Python + a few Java/adb CLI tools. (redroid is Linux-only, but BlueStacks / LDPlayer / real devices work on any OS.)
-* **Python**: Python 3.9 or higher.
-* **System Tools** (all on `PATH`): `apktool`, `apksigner`, `zipalign`, `adb`, and a JRE. `python3 setup.py` checks them and prints per-OS install hints. **No Android NDK/SDK needed** - the native `.so` pieces ship prebuilt.
-* **Device**: any of **redroid** (Linux/Docker, run with `androidboot.redroid_gpu_mode=guest`), **BlueStacks**, **LDPlayer**, or a **real Android phone** (USB debugging).
-* **One-shot setup**: `python3 setup.py` then `pip install -r server/requirements.txt`. See **[SETUP.md](SETUP.md)**.
+| I want to... | Read this |
+|---|---|
+| **Clone and run** a private server | **[Setup](Setup)** |
+| **Understand the architecture** (four data planes, backend structure) | **[Architecture](Architecture)** |
+| **Day-to-day development** (edit, test, deploy loop) | **[Workflow](Workflow)** |
+| **Grant items / currency / skins** to a player | **[Save Editing](SaveEditing)** |
+| **Unlock version-gated content** (treasures, skins, units) | **[Content Unlock](ContentUnlock)** |
+| **Edit master data** and push it to the client | **[CDN Master Data](CDNMasterData)** |
+| **Build a test stage** / training dummy | **[Stages & Spawns](StagesAndSpawns)** |
+| **Talk to the server** with curl / python | **[API & Crypto](APIAndCrypto)** |
+| **Maintain or take over** the project | **[HANDOVER.md](https://github.com/nowl-it/KingBugCastle/blob/main/HANDOVER.md)** |
 
 ---
 
-## 🗺️ Architecture & Workflow
-
-The private server emulator is designed to intercept and process all traffic from the game client by fully replicating the backend architecture of King God Castle.
-
-### System Components
-
-1. **FastAPI Backend Emulator (`server.py`)**: Acts as the central game server (`axis-game.awesomepiece.com`). It serves over 280+ dynamically mapped REST endpoints. Instead of relying on a traditional database, all state and logic are driven by flat JSON files located in `server/data/` (for static rules) and `server/state/player.json` (for live player progression).
-2. **Binary Patcher (`rebuild_arm64.py`)**: Before the game can connect to the emulator, the client's `libil2cpp.so` must be modified. This automated pipeline injects assembly to bypass SSL pinning (forcing `CertificateHandler.ValidateCertificate` to always return true) and skips NRE (NullReferenceException) triggers in the UI.
-3. **Local XML CDN**: The game downloads "Patch Assets" (XML tables) at boot. We mirror the official S3 CDN locally. The backend directs the game to our local CDN (`kgc-cdn-1.awesomepiece.com`), allowing us to inject custom items, text modifications, and rule changes via `rebuild_xml_bundle.py`.
-4. **XIGNCODE3 Stub + native hook host (`jni/stub.cpp`)**: The proprietary anti-cheat module prevents the game from booting if it can't reach the Wellbia servers. We replace the heavy `libxigncode.so` with our own native library that registers no-op `ZCWAVE_*` JNI methods (faking the `/auth/xcdSeed` handshake and bypassing local integrity checks), then goes further — a worker thread dlopen's `libil2cpp.so` and installs il2cpp method hooks for in-game features (an in-battle GameUnit stat poller, and a custom Inbox-mail text hook). Two hook techniques are used depending on how the target method is invoked (methodPointer swap for Unity engine messages, inline detour for direct C# calls).
+## Architecture in 30 seconds
 
 ```mermaid
 graph TD
-    Client[📱 Android Client / Emulator]
-    FastAPI[⚡ Local FastAPI Server]
-    CDN[📦 Local XML CDN]
-    XIGNCODE[🛡️ Xigncode Stub + il2cpp hooks]
-    Data[(JSON Data & State)]
+    Client[Android Client]
+    FastAPI[FastAPI Server :8080/:8443]
+    CDN[XML CDN Bundle]
+    Stub[XIGNCODE Stub + il2cpp hooks]
+    DB[(SQLite players.db)]
 
-    Client -- "HTTPS (Bypassed TLS via ARM64 Patch)" --> FastAPI
-    Client -- "Fetch XML Patch Bundles" --> CDN
-    FastAPI <--> Data
-    Client <-->|"Faked Seed Handshake"| XIGNCODE
-    
-    style Client fill:#2D3748,stroke:#4A5568
-    style FastAPI fill:#009688,stroke:#00796B
-    style Data fill:#D69E2E,stroke:#B7791F
-    style CDN fill:#3182CE,stroke:#2B6CB0
+    Client -- "HTTPS (TLS bypassed)" --> FastAPI
+    Client -- "XML patch bundles" --> CDN
+    FastAPI <--> DB
+    Client <-->|"Seed handshake"| Stub
 ```
----
 
-## 🧭 Documentation Hub
+Four **data planes** — know which one a change lands in:
 
-We have heavily documented the entire teardown and rebuild process. Depending on what you want to do, pick your path:
+| Plane | Where | Change takes effect |
+|---|---|---|
+| **Player state** | `state/players.db` (SQLite) | Next request, no restart |
+| **API response shape** | `server.py` + route modules + `data/*.json` | Server restart |
+| **Client master data** | `server/xml_live/*.xml` → bundle | Rebuild bundle + restart + clear device cache |
+| **Client code** | `libil2cpp.so` inside APK | Full rebuild + reinstall |
 
-### 🚀 Run your own server (start here)
-Cloned the repo and want your own working server + a client for redroid / BlueStacks / LDPlayer / a real phone?
-👉 **Read [SETUP.md](SETUP.md)** - one script, any OS, any device.
-
-### 🛠️ Operate & modify your server (grant items, unlock content, build test stages)
-Server running and you want to grant currency/skins/treasures, un-gate content, or make an all-dummy
-test stage? 👉 **Read the [Operator Knowledge Base](README.md)** - practical playbooks.
-
-### 👨‍💻 For Backend Developers & Contributors
-Want to dig into the server internals, patch pipeline, and API responses?
-👉 **Read the [Server Setup Guide & Workflow](server/README.md)**
-
-### 🎮 For End-Users / Players
-Did you just download the `.zip` release and want to know how to install it on your device/emulator?
-👉 **Read the [Player Installation Guide](README_PLAYER.md)**
-
-### 🧠 For Reverse Engineers
-Want to understand how we dumped IL2CPP, mapped the 280+ routes, defeated SSL pinning, and how the S3 CDN delivers XML patches?
-👉 **Read the [Knowledge Base & Teardown Notes](KNOWLEDGE.md)**
+Most "I changed it but nothing happened" bugs are editing the wrong plane. See [Architecture](Architecture).
 
 ---
 
-## 📂 Repository Layout
+## Repo layout
 
-| Directory | Purpose |
-| --- | --- |
-| 📁 `` | Operator knowledge base - playbooks for granting items, unlocking content, editing stages/master data ([`README.md`](README.md)). |
-| 📁 `server/` | The core FastAPI backend and automated ARM64 patching scripts (`rebuild_arm64.py`, `deploy.sh`). |
-| 📁 `server/data/` | Static JSON models and response templates (Docs: [`server/data/README.md`](server/data/README.md)). |
-| 📁 `api/` | Auxiliary integrations and external tool endpoints. |
-| 📁 `scripts/` | Shell and Python automation scripts for fetching CDN data and extracting assets. |
-| 📁 `xml_history/` | Historical staging area for live CDN XML bundles by patch date. |
-| 📁 `il2cpp/` & `ghidra/` | Dumped metadata (`dump.cs`), string literals, and Ghidra project files. |
-| 📁 `unity/` | Unity project files specifically created to repack `AssetBundles`. |
-| ⚙️ `kgc-cli` | The core executable binary tool for data operations. |
+| Path | Purpose |
+|---|---|
+| `server/` | Core FastAPI server + route modules + build scripts |
+| `server/routes/` | Domain handlers (`rift.py`, `accessory.py`, `shop.py`, `pvp.py`, `clan.py`, …) |
+| `server/data/` | Static JSON: response templates, config, item templates, default player |
+| `server/state/players.db` | Player state (SQLite/WAL, one row per account, managed via `playerdb.py`) |
+| `server/xml_live/` | Live master data XML. Edit here, then `rebuild_xml_bundle.py` to push to client |
+| `server/real_cdn/` | Cloned CDN bundles served at `/patch/{path}` |
+| `server/builders/` | Client build pipeline (`build_private.py` for v171/v172) |
+| `server/patchers/` | APK binary patchers: host rebind, metadata, NEO unpacker |
+| `server/webui/` | Admin dashboard (Vue 3, vendored, no build step) |
+| `server/webui-next/` | Next.js portal (optional) |
+| `server/tests/` | 36+ assert-based sanity checks, no framework |
+| `server/pipeline/` | `dump.cs` → `generated/models.json` + `restapi.json` + routes |
+| `server/jni/` | Native stub source (`stub.cpp`) — builds to `libxigncode.so` replacement |
+| `server/local_mods/` | Master-data edits that survive CDN refreshes |
+| `docs/` | Operator playbooks (save editing, content unlock, CDN, stages, API) |
+| `il2cpp/` | Dumped metadata (`dump.cs`, `script.json`, `global-metadata.dat`) |
+| `ghidra/` | Ghidra project files |
+| `kgc-cli` | Binary tool for asset extraction and CDN mirroring (Linux x86_64) |
+| `SETUP.md` | Cross-platform first-run guide |
+| `HANDOVER.md` | Maintainer onboarding: traps, recurring job, environment knobs |
+| `AGENTS.md` | ARM64 patch inventory, RVA map, il2cpp internals |
 
 ---
 
-## 🤝 Contributing
+## Environment
 
-This project relies on continuous mapping as the game updates. If you find an unmapped route returning a `500` or an empty object, capture the real traffic using `mitmproxy`, find the matching model in `server/generated/models.json`, and add the override in `server.py` or `server/data/static_overrides.json`.
+| Requirement | Linux | macOS | Windows |
+|---|---|---|---|
+| Python 3.9+ | preinstalled | preinstalled | python.org |
+| apktool, apksigner, zipalign, adb, JRE | `sudo apt install apktool apksigner zipalign adb default-jre` | `brew install apktool android-platform-tools openjdk` (+ SDK build-tools) | Android SDK build-tools + platform-tools + apktool + JRE on PATH |
+| Node.js 20+ and pnpm 11.3 | package manager | `brew install node pnpm` | nodejs.org, then `npm install -g pnpm@11.3.0` |
+| Device | redroid (Docker), BlueStacks, LDPlayer, or real phone | Same | Same |
+
+**No Android NDK/SDK needed** — native `.so` pieces ship prebuilt.
 
 ---
 
-## 💖 Support & Donate
+## Contributing
 
-If you found this project helpful for your research, reverse-engineering learning, or just had fun messing around with the private server, consider supporting the development! Maintaining this project requires constant teardowns of new game updates.
-
-<a href="https://ko-fi.com/nowl" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Buy Me a Coffee at ko-fi.com" style="height: 50px !important;width: 217px !important;" ></a>
+If you find an unmapped route returning `500` or an empty object, capture real traffic with `mitmproxy`, find the matching model in `server/generated/models.json`, and add the handler in the appropriate `server/routes/*.py` module or in `server.py` directly.

@@ -1,10 +1,37 @@
-# King God Castle (Private Server)
+<div align="center">
 
-- [Home](Home)
-- [Operator Playbooks](README)
-- [API & Crypto](api-and-crypto)
-- [CDN Master Data](cdn-master-data)
-- [Content Unlock](content-unlock)
-- [Deploy & Run](deploy-and-run)
-- [Save Editing](save-editing)
-- [Stages & Spawns](stages-and-spawns)
+**[Home](Home)**
+
+---
+
+**[Setup](Setup)**
+
+**[Architecture](Architecture)**
+
+**[Workflow](Workflow)**
+
+---
+
+**[Save Editing](SaveEditing)**
+
+**[Content Unlock](ContentUnlock)**
+
+**[CDN Master Data](CDNMasterData)**
+
+**[Stages & Spawns](StagesAndSpawns)**
+
+**[API & Crypto](APIAndCrypto)**
+
+---
+
+**[Operator Playbooks](README)**
+
+**[Latest Server Log](https://github.com/nowl-it/KingBugCastle/blob/main/docs/dev-notes.md)**
+
+**[Deploy & Run](https://github.com/nowl-it/KingBugCastle/blob/main/docs/deploy-and-run.md)**
+
+**[Developer Onboarding](https://github.com/nowl-it/KingBugCastle/blob/main/HANDOVER.md)**
+
+**[Binary Patches / AGENTS.md](https://github.com/nowl-it/KingBugCastle/blob/main/AGENTS.md)**
+
+</div>
