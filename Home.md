@@ -37,18 +37,16 @@ It works end to end: v172.0.01 client boots to a full lobby, Guest login succeed
 
 ## Architecture in 30 seconds
 
-```mermaid
-graph TD
-    Client[Android Client]
-    FastAPI[FastAPI Server :8080/:8443]
-    CDN[XML CDN Bundle]
-    Stub[XIGNCODE Stub + il2cpp hooks]
-    DB[(SQLite players.db)]
-
-    Client -- "HTTPS (TLS bypassed)" --> FastAPI
-    Client -- "XML patch bundles" --> CDN
-    FastAPI <--> DB
-    Client <-->|"Seed handshake"| Stub
+```
+                    XML patch bundles
+Android Client ───────────────────────►  CDN (real_cdn/xml)
+   │                                 ▲
+   │ HTTPS (TLS bypassed)            │
+   ▼                                 │
+FastAPI Server (:8080 HTTP / :8443 TLS) ──► SQLite players.db
+   ▲
+   │ Seed handshake (XIGNCODE stub + il2cpp hooks)
+   └── libxigncode.so (native hooks, in-process)
 ```
 
 Four **data planes** — know which one a change lands in:
